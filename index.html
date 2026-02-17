@@ -53,7 +53,7 @@
       background: #0f172a;
       color: #e2e8f0;
       font-size: 16px;
-      margin-bottom: 20px;
+      margin-bottom: 6px;
       transition: border-color 0.2s;
       -webkit-appearance: none;
       appearance: none;
@@ -61,6 +61,14 @@
     select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; padding-right: 40px; }
     select:focus, input:focus { outline: none; border-color: #3b82f6; }
     input::placeholder { color: #475569; }
+    .hint {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+    .field { margin-bottom: 0; }
+    .field-no-hint { margin-bottom: 20px; }
+    .field-no-hint select, .field-no-hint input { margin-bottom: 0; }
     button {
       width: 100%;
       padding: 16px;
@@ -72,7 +80,7 @@
       font-weight: 600;
       cursor: pointer;
       transition: background 0.2s, transform 0.1s;
-      margin-top: 4px;
+      margin-top: 8px;
     }
     button:active { transform: scale(0.98); }
     button:hover { background: #2563eb; }
@@ -90,6 +98,7 @@
     .status.success { display: block; background: #064e3b; color: #6ee7b7; }
     .status.error { display: block; background: #450a0a; color: #fca5a5; }
     .status.running { display: block; background: #1e3a5f; color: #93c5fd; }
+    .count { font-size: 28px; font-weight: 700; display: block; margin-bottom: 4px; }
   </style>
 </head>
 <body>
@@ -97,34 +106,57 @@
     <h1>Lead Generator</h1>
     <p class="subtitle">Find businesses that need a website</p>
     <form id="form">
-      <label for="niche">Niche</label>
-      <select id="niche" required>
-        <option value="" disabled selected>Select a niche...</option>
-        <option>Plumber</option>
-        <option>Electrician</option>
-        <option>HVAC</option>
-        <option>Roofer</option>
-        <option>Landscaper</option>
-        <option>Painter</option>
-        <option>Cleaner</option>
-        <option>Dentist</option>
-        <option>Chiropractor</option>
-        <option>Therapist</option>
-        <option>Gym</option>
-        <option>Salon</option>
-        <option>Spa</option>
-        <option>Barber</option>
-        <option>Auto Mechanic</option>
-        <option>Veterinarian</option>
-        <option>Restaurant</option>
-        <option>Bakery</option>
-        <option>Real Estate Agent</option>
-        <option>Insurance Agent</option>
-      </select>
-      <label for="city">City</label>
-      <input type="text" id="city" placeholder="e.g. Cedar Rapids, Iowa" required>
-      <label for="max">Max Results</label>
-      <input type="number" id="max" value="20" min="1" max="50" required>
+      <div class="field-no-hint">
+        <label for="niche">Niche</label>
+        <select id="niche" required>
+          <option value="" disabled selected>Select a niche...</option>
+          <option>Plumber</option>
+          <option>Electrician</option>
+          <option>HVAC</option>
+          <option>Roofer</option>
+          <option>Landscaper</option>
+          <option>Painter</option>
+          <option>Cleaner</option>
+          <option>Dentist</option>
+          <option>Chiropractor</option>
+          <option>Therapist</option>
+          <option>Gym</option>
+          <option>Salon</option>
+          <option>Spa</option>
+          <option>Barber</option>
+          <option>Auto Mechanic</option>
+          <option>Veterinarian</option>
+          <option>Restaurant</option>
+          <option>Bakery</option>
+          <option>Real Estate Agent</option>
+          <option>Insurance Agent</option>
+        </select>
+      </div>
+
+      <div class="field-no-hint">
+        <label for="city">City</label>
+        <input type="text" id="city" placeholder="e.g. Cedar Rapids, Iowa" required>
+      </div>
+
+      <div class="field">
+        <label for="searchMode">Search Mode</label>
+        <select id="searchMode" required>
+          <option value="Standard (20 results)">Standard (20 results)</option>
+          <option value="Deep Search (60 results)">Deep Search (60 results)</option>
+          <option value="Full City Sweep (100+ results)">Full City Sweep (100+ results)</option>
+        </select>
+        <p class="hint">More results = more SerpAPI credits</p>
+      </div>
+
+      <div class="field">
+        <label for="leadFilter">Lead Filter</label>
+        <select id="leadFilter" required>
+          <option value="All Leads (check websites)">All Leads (check websites)</option>
+          <option value="No Website Only (skip website check)">No Website Only (skip check)</option>
+        </select>
+        <p class="hint">No Website Only = fastest, best leads</p>
+      </div>
+
       <button type="submit" id="btn">Search for Leads</button>
     </form>
     <div class="status" id="status"></div>
@@ -137,10 +169,13 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const searchMode = document.getElementById('searchMode').value;
+      const modeLabel = searchMode.includes('Full') ? 'Full city sweep' : searchMode.includes('Deep') ? 'Deep search' : 'Standard search';
+
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span>Running...';
       status.className = 'status running';
-      status.textContent = 'Searching for leads... this may take a few minutes.';
+      status.textContent = modeLabel + ' running... this may take a few minutes.';
 
       try {
         const res = await fetch(WEBHOOK_URL, {
@@ -149,12 +184,15 @@
           body: JSON.stringify({
             Niche: document.getElementById('niche').value,
             City: document.getElementById('city').value,
-            'Max Results': parseInt(document.getElementById('max').value) || 20
+            'Search Mode': searchMode,
+            'Lead Filter': document.getElementById('leadFilter').value
           })
         });
         if (res.ok) {
+          const data = await res.json();
+          const count = Array.isArray(data) ? data.length : 1;
           status.className = 'status success';
-          status.textContent = 'Done! Leads have been saved to Google Sheets.';
+          status.innerHTML = '<span class="count">' + count + '</span>lead' + (count !== 1 ? 's' : '') + ' found and saved to Google Sheets!';
         } else {
           throw new Error('Server returned ' + res.status);
         }
